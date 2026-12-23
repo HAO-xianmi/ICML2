@@ -150,6 +150,39 @@ def test_synthetic_cli_resume_and_model_allowlist(tmp_path):
     assert "Stage A" in report.read_text(encoding="utf-8")
 
 
+def test_short_horizon_checkpoint_defaults(tmp_path):
+    args = [
+        "--model", MODEL, "--benchmark", "AIME24", "--dry-run-synthetic",
+        "--num-prompts", 2, "--rollouts-per-prompt", 1, "--l-max", 2048,
+        "--output-dir", tmp_path,
+    ]
+    result = run_cli("colab_collect_traces.py", *args)
+    assert result.returncode == 0, result.stdout + result.stderr
+    traces = load_traces(tmp_path)
+    assert len(traces) == 2
+    assert all(trace.checkpoints == [1024] for trace in traces)
+    for extra in (["--checkpoints", "1024,4096"], ["--l-max", 1024]):
+        invalid = run_cli("colab_collect_traces.py", *args, *extra)
+        assert invalid.returncode != 0
+        assert "ValueError: checkpoints must be positive increasing integers below l_max" in invalid.stderr
+
+
+def test_phase2_auto_synthetic_cli(tmp_path):
+    result = run_cli(
+        "colab_run_phase2_auto.py", "--dry-run-synthetic", "--output-root", tmp_path,
+    )
+    assert result.returncode == 0, result.stdout + result.stderr
+    report = tmp_path / "PILOT_GATE_REPORT.md"
+    payload = json.loads((tmp_path / "pilot_metrics.json").read_text(encoding="utf-8"))
+    assert payload["synthetic"] is True and payload["gate2"] == "NOT_EVALUATED"
+    assert "NOT_EVALUATED" in report.read_text(encoding="utf-8")
+    assert {Path(p).name for p in payload["trace_dirs"]} == {
+        "aime24_qwen3_1.7b", "aime24_r1_1.5b", "math500_qwen3_1.7b", "math500_r1_1.5b",
+    }
+    assert len(payload["results"]) == 4
+    assert all(entry["n_prompts"] == 4 for entry in payload["results"])
+
+
 def test_synthetic_pilot_cli(tmp_path):
     report, metrics = tmp_path / "PILOT_GATE_REPORT.md", tmp_path / "pilot_metrics.json"
     result = run_cli(

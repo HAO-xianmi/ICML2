@@ -2,7 +2,8 @@
 
 import argparse
 from hashlib import blake2s
-from importlib.metadata import version
+from importlib.metadata import PackageNotFoundError, version
+from inspect import signature
 from itertools import islice
 import json
 import math
@@ -100,13 +101,22 @@ def _verify_gpu(allow_legacy):
         import torch
     except ImportError as exc:
         raise RuntimeError("Install Colab requirements with a CUDA-enabled PyTorch build") from exc
+    print(f"PyTorch {torch.__version__} (CUDA {torch.version.cuda})", flush=True)
+    # Read metadata without loading vLLM's CUDA extensions during the preflight.
+    try:
+        vllm_version = version("vllm")
+    except PackageNotFoundError:
+        vllm_version = "not installed"
+    print(f"vLLM {vllm_version}", flush=True)
     if not torch.cuda.is_available():
         raise RuntimeError("CUDA is unavailable. Select a Colab L4, A100 or H100 runtime.")
-    name = torch.cuda.get_device_name(0)
-    capability = torch.cuda.get_device_capability(0)
-    print(f"GPU {name} (compute capability {capability[0]}.{capability[1]})", flush=True)
+    device = torch.cuda.get_device_properties(0)
+    name, capability = device.name, (device.major, device.minor)
+    print(f"GPU {name} (compute capability {device.major}.{device.minor}, "
+          f"{device.total_memory / 2**30:.1f} GiB VRAM)", flush=True)
     if not allow_legacy and (capability < (8, 0) or "T4" in name.upper()):
         raise RuntimeError("The pilot requires Ampere or newer CUDA hardware. T4 is unsupported.")
+    return device.total_memory
 
 
 def _load_benchmark(args, load_dataset):
@@ -245,6 +255,8 @@ def _record_manifest(directory, settings):
 
 
 def _collect_real(args, settings, completed):
+    if args.attention_backend:
+        os.environ["VLLM_ATTENTION_BACKEND"] = args.attention_backend
     try:
         from datasets import load_dataset
         from huggingface_hub import HfApi
@@ -265,6 +277,14 @@ def _collect_real(args, settings, completed):
         model_revision=model_revision, dataset=list(DATASETS[args.benchmark]), expected_rollouts=len(valid_keys),
         vllm_version=version("vllm"), datasets_version=version("datasets"),
     )
+    backend = os.environ.get("VLLM_ATTENTION_BACKEND")
+    # Keep default settings compatible with manifests written before these flags existed.
+    if backend:
+        settings["attention_backend"] = backend
+    if args.enforce_eager:
+        settings["enforce_eager"] = True
+    if args.gpu_memory_utilization != 0.90:
+        settings["gpu_memory_utilization"] = args.gpu_memory_utilization
     _record_manifest(args.output_dir, settings)
     pending = ((prompt, j) for prompt in prompts for j in range(args.rollouts_per_prompt)
                if (prompt[0], j) not in completed)
@@ -272,8 +292,15 @@ def _collect_real(args, settings, completed):
         print(f"All {len(valid_keys)} rollouts already committed.", flush=True)
         return
     context_limit = max(32768, args.l_max + 2048)
+    engine_kwargs = {}
+    if args.enforce_eager:
+        engine_kwargs["enforce_eager"] = True
+    # Recent vLLM uses attention_config. Older releases read the environment variable.
+    if args.attention_backend and "attention_config" in signature(LLM).parameters:
+        engine_kwargs["attention_config"] = {"backend": args.attention_backend}
     llm = LLM(model=args.model, revision=model_revision, tokenizer_revision=model_revision,
-              max_model_len=context_limit, max_logprobs=20)
+              max_model_len=context_limit, max_logprobs=20,
+              gpu_memory_utilization=args.gpu_memory_utilization, **engine_kwargs)
     tokenizer = llm.get_tokenizer()
     with TraceShardWriter(args.output_dir, args.shard_size) as writer:
         for batch in iter(lambda: list(islice(pending, args.batch_size)), []):
@@ -307,13 +334,16 @@ def main(argv=None):
     parser.add_argument("--benchmark", choices=DATASETS, required=True)
     parser.add_argument("--rollouts-per-prompt", type=int, required=True)
     parser.add_argument("--l-max", type=int, default=16384)
-    parser.add_argument("--checkpoints", default=",".join(map(str, DEFAULT_CHECKPOINTS)))
+    parser.add_argument("--checkpoints", help="Comma-separated checkpoints (default: grid below --l-max)")
     parser.add_argument("--output-dir", required=True, type=Path)
     parser.add_argument("--shard-size", type=int, default=50)
     parser.add_argument("--batch-size", type=int, default=8)
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--verify-gpu", action="store_true")
     parser.add_argument("--allow-legacy-gpu", action="store_true")
+    parser.add_argument("--attention-backend", help="vLLM backend, e.g. TRITON_ATTN, FLASHINFER or FLASH_ATTN")
+    parser.add_argument("--enforce-eager", action="store_true")
+    parser.add_argument("--gpu-memory-utilization", type=float, default=0.90)
     parser.add_argument("--dry-run-synthetic", action="store_true")
     parser.add_argument("--num-prompts", type=int)
     parser.add_argument("--temperature", type=float, default=0.6)
@@ -321,7 +351,10 @@ def main(argv=None):
     parser.add_argument("--livecodebench-judge", help="External sandboxed judge command (JSON input, JSON 0/1 output)")
     args = parser.parse_args(argv)
     validate_model(args.model)
-    args.checkpoints = [int(c) for c in args.checkpoints.split(",")]
+    if args.checkpoints is None:
+        args.checkpoints = [c for c in DEFAULT_CHECKPOINTS if c < args.l_max]
+    else:
+        args.checkpoints = [int(c) for c in args.checkpoints.split(",")]
     validate_checkpoints(args.checkpoints, args.l_max)
     if (min(args.rollouts_per_prompt, args.shard_size, args.batch_size) < 1
             or args.num_prompts is not None and args.num_prompts < 1
@@ -330,8 +363,11 @@ def main(argv=None):
         raise ValueError("Invalid collection size, sampling parameters or seed")
     if args.benchmark == "LiveCodeBench" and not args.dry_run_synthetic and not args.livecodebench_judge:
         raise ValueError("LiveCodeBench requires --livecodebench-judge with the official tests in a sandbox")
+    if not 0 < args.gpu_memory_utilization <= 1:
+        raise ValueError("--gpu-memory-utilization must be in (0, 1]")
     settings = {k: v for k, v in vars(args).items()
-                if k not in {"output_dir", "shard_size", "verify_gpu", "allow_legacy_gpu"}}
+                if k not in {"output_dir", "shard_size", "verify_gpu", "allow_legacy_gpu",
+                             "attention_backend", "enforce_eager", "gpu_memory_utilization"}}
     settings["schema_version"] = 1
     settings["repo_revision"] = os.environ.get("ICML2_REPO_REVISION")
     completed = load_completed_keys(args.output_dir)
