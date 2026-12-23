@@ -1,0 +1,45 @@
+% ICML-style working article. Apply the official ICML 2027 style before submission.
+\documentclass[10pt,twocolumn]{article}
+\usepackage[letterpaper,margin=0.78in,columnsep=0.24in]{geometry}
+\usepackage{amsmath,amsthm,amssymb,booktabs,graphicx}
+\usepackage[T1]{fontenc}
+\usepackage{xcolor}
+\usepackage[numbers,sort&compress]{natbib}
+\usepackage[hidelinks]{hyperref}
+
+\newcommand{\TBD}[1]{\textcolor{red}{[TBD: #1]}}
+\newcommand{\E}{\mathbb E}
+\newcommand{\Prb}{\mathbb P}
+\newcommand{\Var}{\operatorname{Var}}
+\newcommand{\ind}{\mathbf 1}
+\newcommand{\qmin}{Q_{\min}}
+\newcommand{\F}{\mathcal F}
+\newtheorem{theorem}{Theorem}
+\newtheorem{prop}[theorem]{Proposition}
+\newtheorem{corollary}{Corollary}
+
+\title{Unbiased Adaptive Censoring for Long-Horizon Reasoning}
+\author{Anonymous authors}
+\date{}
+
+\begin{document}
+\maketitle
+\input{sections/abstract}
+\input{sections/introduction}
+\input{sections/related_work}
+\input{sections/theory}
+\input{sections/experiments}
+
+\section{Discussion}
+Randomized continuation makes the full-horizon estimand identifiable under adaptive stopping. The continuation floor trades potential savings against uncertainty and can make a precision target infeasible for a small panel. Limits also arise from calibration transfer, unobserved suffixes in runtime parity audits, and the distinction between finite-benchmark and population inference. The reported controller solves a discretized state model. Its empirical compute and accuracy trade-off is \TBD{measured Stage A evidence}.
+
+\section*{Impact Statement}
+Censoring policies can reduce the resources required to evaluate long-horizon models. Reporting the full-horizon target, continuation floor and uncertainty can help readers identify where reduced computation affects benchmark comparisons. The framework requires a well-defined terminal verifier. Errors in that verifier or incomplete runtime matching can change the practical interpretation of the resulting metrics.
+
+\bibliographystyle{plainnat}
+\bibliography{references}
+
+\onecolumn
+\appendix
+\input{sections/appendix_proofs}
+\end{document}

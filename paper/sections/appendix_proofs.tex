@@ -1,0 +1,128 @@
+\section{Proofs}
+\label{app:proofs}
+
+\subsection{Statewise blending and the Belief-Volatility Law}
+\begin{proof}[Proof of Theorem~\ref{thm:allocation}]
+Suppress the rollout index. At a given checkpoint and conditional on $s_k=s$, let $Z=\widetilde\eta_{k+1}-m_k$. The Brier risk of $m_k+\gamma Z$ is $e_k(s)-2\gamma A_s+\gamma^2 B_s$, with $A_s=\E[(Y-m_k)Z\mid s]$, $B_s=\E[Z^2\mid s]$ and $e_k(s)=\E[(Y-m_k)^2\mid s]$. If $B_s>0$, projection of $A_s/B_s$ onto $[0,1]$ minimizes the risk. For $B_s=0$ the risk is flat and the code uses zero. On a fitting sample replace expectations by per-state averages. Since zero is feasible, $\Delta e_k(s)=2\gamma A_s-\gamma^2B_s\ge0$ on that distribution. The same algebra holds with fixed nonnegative fitting weights. A finite fitted gain is a statement about the fitting objective.
+
+For a global counterexample, take two equally likely states with $m_k=1/2$ and $\widetilde\eta_{k+1}=1$ in both. Set $Y=1$ in state $a$ and take $Y$ fair Bernoulli in state $b$. Then $A_a=1/4$, $A_b=0$, and $B_a=B_b=1/4$. The global optimum is $\gamma=1/2$, increasing risk in $b$ from $1/4$ to $5/16$. Statewise coefficients $1$ and $0$ avoid that increase. Natural completion overrides the belief with $Y$, future gains and costs vanish, and the completed state persists.
+
+Condition on $\mathcal H$. The design gives $\E_U W_k=1$ and for $j\le k$, $\E_U[W_jW_k]=Q_j^{-1}$. Telescoping \eqref{eq:aipcw} proves the mean identity. With $B_k=W_k-W_{k-1}$, these product moments give $\E_U B_k=0$, $\E_U[B_jB_k]=0$ for $j\ne k$, and $\E_U B_k^2=Q_k^{-1}-Q_{k-1}^{-1}$. Summation by parts gives
+\[
+D=\widetilde Y-Y=\sum_{k=1}^K B_k(Y-m_k).
+\]
+This proves the first variance expression. Summation by parts again, with $e_{K+1}=0$, gives the second. The code's variance proxy is $W_Kv$, computed by the survivor alone, and $\E_U[W_Kv\mid\mathcal H]=v$. Its nonnegativity follows from monotone reservations. When $m_k=\E[Y\mid\F_k]$ and $Y$ is binary, the conditional law of total variance gives
+\[
+\E[e_k-e_{k+1}\mid\F_k]
+  =\E[(m_{k+1}-m_k)^2\mid\F_k]\le m_k(1-m_k).
+\]
+This gives an inverted-U upper envelope for calibrated beliefs. Actual decile means can depart from that shape.
+
+The first-checkpoint cost and $-e_1$ are constant in the decision. The conditional expected later cost along a path is $\sum_k Q_k\,\ell_k$ for interval lengths $\ell_k$. For Bellman optimality among history-dependent feasible policies, assume that conditional on the full decision history, the law of $s_{k+1}$ and the means of $e_k-e_{k+1}$ and $\ell_k$ are functions of $s_k$ alone. Their values are $P_k$, $\nu_k$ and $d_k$ in the ideal model. The path law is exogenous to the decision, which reveals its suffix with the prescribed probability. Iterated expectation in \eqref{eq:variance-law} now yields \eqref{eq:bellman} with $\lambda\ge0$ as the cost multiplier. An estimated Markov model with a clipped gain is a separately specified surrogate.
+
+For backward induction, $V_{K+1}=0$ is continuous, convex and nonincreasing. If these properties hold at $k+1$, $F_k$ is continuous and convex as a sum of $\nu_k/q$, the linear cost, and nonnegative weighted continuation values. With the largest unconstrained minimizer $q_k^*(s)$, convexity implies a constrained optimum at $\min(x,q_k^*(s))$. $V_k$ therefore follows the nonincreasing left portion of $F_k$ and continues flat. This preserves continuity, convexity and monotonicity. An absorbing $s_{\rm done}$ row has $P_k(s_{\rm done}\mid s_{\rm done})=1$ and zero stage cost and gain. Induction yields value zero at every stage and $q_k^*=1$. The same induction applies to the piecewise-linear interpolation of convex grid values. The implementation minimizes $\nu_k/q$ plus a linear function exactly in each grid interval, then uses prefix minima at the grid knots.
+
+For a deterministic state path define $b_k=\lambda d_k$ and $u_k=Q_k^2$. In these coordinates the antitonic quadratic objective is $\sum_k(b_k u_k^2/2-\nu_k u_k)$. When $b_k>0$, this is weighted least squares with weights $b_k$ and targets $\nu_k/b_k$, up to a constant and an overall factor. The derivative of the original objective in the $u_k$ coordinates is $(b_k u_k-\nu_k)/(2u_k^{3/2})$. At a quadratic optimum, rescale the stationarity equations and all active multipliers in a constant-$u$ block by its common positive factor $1/(2u^{3/2})$. Multipliers for constraints between distinct blocks vanish. The resulting conditions are the original stationarity conditions in $u$ and, by the positive coordinate derivative of $Q^2$, in $Q$. The original objective is convex in $Q$, so these conditions certify optimality. Each pooled block with positive $\sum b_k$ gives $Q=\operatorname{clip}(\sqrt{\sum\nu_k/\sum b_k},\qmin,1)$. A block with zero total rate uses its largest minimizer, one before applying an external cap. The quadratic objective extends to zero rates by retaining the linear term $-\nu_k u_k$. The pooled rule follows by adding $\epsilon$ to both rates and gains and taking $\epsilon\downarrow0$, giving block target one in the flat case. This is the exact reverse PAVA update used for the deterministic path and its suffixes. For $K=1$, $\nu_1(s)=\E[(Y-m_1)^2\mid s]$ and the block formula is the clipped square-root ASI reservation, with $Q=1$ when $b_1=0$.
+\end{proof}
+
+\subsection{Universal safe domain and the exact mixture}
+\begin{proof}[Proof of Theorem~\ref{thm:smartmix}]
+Fix the path and omit subscripts $i$. Write $a_j=Q_j^{-1}-Q_{j-1}^{-1}$. On rejection at stage $r$, earlier terms in \eqref{eq:aipcw} telescope to
+\[
+d_r=\frac{m_r-Y}{Q_{r-1}}-\sum_{j<r}a_j(m_j-Y),
+\qquad
+d_{K+1}=-\sum_{j=1}^K a_j(m_j-Y).
+\]
+These outcomes have respective masses $p_r$ and $Q_K$. Replacing every belief and label by its complement changes $D$ to $-D$, so take $\lambda\ge0$. The coefficient of $Y$ in each $d_r$ for $r\le K$ is $-1$. Consequently the dropped mass $\sum_{r\le K}p_r e^{\lambda d_r}$ is maximal at $Y=0$. For $Y=0$ it is a convex function on the belief cube. Every cube point is a convex combination of vertices, hence a bound on $m\in\{0,1\}^K$ bounds the entire cube.
+
+Let $U_K(\lambda)$ denote this dropped mass for the given vertex and terminal reservation $b=Q_K$. We prove
+\[
+U_K(\lambda)\le (1-b)e^\lambda
+\quad\text{for }0\le\lambda\le-\log(1-b),\qquad b<1.
+\]
+For $K=1$ this is $(1-b)e^{\lambda m_1}\le(1-b)e^\lambda$. For $b=1$ the mass is zero for every finite $\lambda$. In the induction take $a=Q_1$. If $b=a$, every later rejection has zero mass and the base-case argument applies. Otherwise, conditional on passing stage one, rescale the remaining reservations to $Q'_j=Q_{j+1}/a$, $j=1,\ldots,K-1$. Set $b'=b/a<1$, $\lambda'=\lambda/a$, and use the suffix beliefs $(m_2,\ldots,m_K)$. Its rejected errors $d'_j$ satisfy $d_{j+1}=d'_j/a-(1-a)m_1/a$, so
+\[
+U_K(\lambda)=(1-a)e^{\lambda m_1}
+     +a\,e^{-(1-a)\lambda' m_1} U_{K-1}(\lambda').
+\]
+Bernoulli's inequality in the concave-power form $(1-x)^a\le 1-ax$ shows $\lambda'\le-\log(1-b')$. The induction bound thus applies at the rescaled lambda.
+
+If $m_1=0$, this gives $U_K(\lambda)\le 1-a+(a-b)e^{\lambda'}$. With $t=e^{\lambda'}\in[1,(1-b')^{-1}]$, the difference $(1-b)t^a-(1-a)-(a-b)t$ is concave. It is zero at one and nonnegative at the other endpoint by $(1-b')^a\le1-b$. Thus the difference is nonnegative on the interval. If $m_1=1$, put $h_{K-1}(x)=e^{-x}U_{K-1}(x)$, a convex sum of exponentials. At zero it equals $1-b'$. At $-\log(1-b')$ it is at most $1-b'$ by the induction bound. Convexity clamps it by that same constant between the endpoints. Then $U_K(\lambda)=e^\lambda[1-a+a h_{K-1}(\lambda')]\le e^\lambda(1-b)$. This completes the induction. On the universal open range, $(1-b)e^{|\lambda|}<1$ since $b\ge\qmin$. The bound is sharp as a uniform positivity boundary: one rejection checkpoint with $m_1=1$, $Y=0$, $Q_1=\qmin$ attains equality at $\Lambda_{\rm safe}$.
+
+Let $U$ now denote the dropped exponential mass and $B=Q_Ke^{\lambda d_{K+1}}$. Jensen and $\E_U D=0$ give $U+B=\E_U[e^{\lambda D}]\ge1$. Hence $0<(1-U)/B\le1$. On survival \eqref{eq:cumulant} is $-\log((1-U)/B)\ge0$. It is defined to be zero on rejection and needs no missing suffix. Direct substitution gives $U+B(1-U)/B=1$. This exact equality is the reason the cumulant incurs zero slack in the exponential martingale.
+
+Conditional on the fixed panel, the censoring filtration reveals one independent threshold at a time. At either sign $\sigma\in\{+1,-1\}$ the product
+\[
+M^{\sigma,\lambda}_n=
+\exp\left\{\sigma\lambda\sum_{i\le n}D_i
+                 -\sum_{i\le n}c_i^{\rm exact}(\sigma\lambda)\right\}
+\]
+is a nonnegative martingale starting at one. So is its fixed convex mixture over the six positive magnitudes. Ville's inequality at $2/\alpha$ and a union bound over signs establish simultaneous coverage. For each sign the mixture is strictly increasing in the signed mean error, is at most one at zero, and diverges as the mean error grows. Therefore bisection returns its unique threshold $x_\sigma$ and the interval is $[\overline{\widetilde Y}_N-x_+,\overline{\widetilde Y}_N+x_-]$. For no censoring the interval degenerates to the full mean. With zero penalties, $x_+=x_-$ and the equation is $\sum_j e^{N\lambda_j x}/6=2/\alpha$. Substitution of $N=960$, $\qmin=0.20$ and $\alpha=0.05$ gives $2x\simeq0.0512$. Nonnegative penalties raise or preserve each root at a fixed grid.
+\end{proof}
+
+\paragraph{Population confidence sequence.}
+From the censoring outcome law, $\widetilde Y\in[1-1/\qmin,1/\qmin]$. For example, the surviving estimate equals $Y/Q_K-\sum_j a_j m_j$ and rejection at $r$ yields $m_r/Q_{r-1}-\sum_{j<r}a_j m_j$. The same range bounds each prompt average. For a normalized input $X_i\in[0,1]$ with common conditional mean $\theta$, predictable bets $b_i\in[0,0.5/\theta]$ make $\prod_i[1+b_i(X_i-\theta)]$ a nonnegative unit-mean martingale at $\theta$ (the cap is unnecessary at zero). Apply the same construction to $1-X_i$ and use $2/\alpha$ for each side. The code uses predictable plug-in WSR stakes, inverts the running maximum, maps back to the reward range and intersects with $[0,1]$. This argument requires the population conditional mean assumption even when the finite-panel censoring martingale is exact.
+
+\subsection{Small-panel minimax obstruction and pass@\texorpdfstring{$k$}{k}}
+\label{app:lower}
+\begin{proof}[Proof of Theorem~\ref{thm:lower}]
+Use $K=1$, constant $Q=\qmin$, a common prefix, and independent uniforms. Under $H_0$ all labels are zero. Under $H_1$ a fixed set of $h$ labels is one. Couple the experiment with the same censor masks under both hypotheses. The observations agree exactly when every changed label is censored. On this event the two laws coincide, and their remaining parts are mutually singular conditional on the visible mask. Their overlap is $\delta=(1-\qmin)^h$ and the infimum sum of errors of a test is $\delta$.
+
+For an interval with lower and upper endpoint errors $\alpha_L,\alpha_U$, if the upper endpoint is always below $h/N$ on the all-zero observations, the upper error under $H_1$ is at least $\delta$. Thus if $\delta>\alpha_U$ the upper endpoint reaches $h/N$ on some such observations. If the lower endpoint is anchored at zero there, the worst-case width is at least
+\[
+N^{-1}\min\{N,\ \lceil \log(1/\alpha_U)/a\rceil-1\},
+\qquad a=-\log(1-\qmin),
+\]
+taking zero if the set of positive qualifying integers is empty. The strict inequality matters at an integer threshold. Without anchoring, if all widths are below $h/N$, the test that rejects $H_0$ when the upper endpoint reaches $h/N$ has errors at most $\alpha_L,\alpha_U$. The two-point argument then rules out a uniform width below $h/N$ when $\delta>\alpha_L+\alpha_U$.
+
+For an asymptotic equal-tail sharpening without anchoring, randomize $H_1$ uniformly over all size-$h$ sets. Let $M$ be the number of observed labels. On data with no observed positive, the likelihood ratio relative to $H_0$ is $\binom{N-M}{h}/\binom Nh$. With $h$ fixed and $N\to\infty$, $M/N\to\qmin$ and this bounded ratio converges in $L^1(H_0)$ to $\delta$. If the width is uniformly below $h/N$, the event that its upper endpoint reaches $h/N$ is a lower-tail failure for $H_0$. Therefore the upper-tail error under the mixture alternative is at least $\delta(1-\alpha_L)-o(1)$. This excludes $h$ with $\delta>\alpha_U/(1-\alpha_L)$. Equal tails give the continuous threshold $\log(2/\alpha-1)/a$ before the integer correction. In the high-confidence limit after the large-$N$ limit, its leading width scale is $\log(2/\alpha)/(Na)$. Coverage alone for a general two-sided interval permits an endpoint error as large as $\alpha$, giving logarithmic scale $\log(1/\alpha)/(Na)$ by this argument. At fixed $\alpha$ with binary labels the threshold and rounding must be retained. These are worst-case width obstructions for the specified submodel. The 5.12 pp figure above is a different quantity from the lower bound and comes from the fixed SmartMix grid.
+\end{proof}
+
+\begin{proof}[Proof of Corollary~\ref{cor:pass}]
+Write $X_r=1-\widetilde Y_{i,r}$. Every monomial in $e_k(X_1,\ldots,X_R)$ uses distinct indices. Conditional on the full panel its expectation is the product of the corresponding $1-Y_{i,r}$, by independent thresholds and \eqref{eq:aipcw}. Therefore subtracting its normalized sum from one yields the exact full-trace mean over size-$k$ subsets, including the usual pass@$k$ counting formula for binary labels. An iid rollout model for a prompt makes the expectation over full traces equal to that prompt's population pass@$k$. If $F_{n,j}=e_j(X_1,\ldots,X_n)/\binom nj$, partition subsets by whether they contain $n$. Then for $1\le j\le\min(k,n)$,
+\[
+F_{n,j}=(1-j/n)F_{n-1,j}+(j/n)X_n F_{n-1,j-1},
+\qquad F_{n,0}=1.
+\]
+Use a zero entry for unattainable orders; old entries on the right are read before overwriting. This yields the code's $O(Rk)$ time and $O(k)$ working state per prompt. Clipping can change the expectation.
+
+For binary $Y$, $\E_U[X_r^2\mid\mathcal H_{i,r}]=1-Y_{i,r}+v_{i,r}$. Replacing these by $1-\widetilde Y_{i,r}+W_{i,r,K}v_{i,r}$ gives the code's unbiased diagnostic for the mean second moment. In an iid model, let $f=\E X_r$, $m_2=\E X_r^2$. Two uniform $k$-subsets overlap in $j$ indices with probability $\binom kj\binom{R-k}{k-j}/\binom Rk$. Their product expectation is $f^{2(k-j)}m_2^j$. Subtracting $f^{2k}$ from the overlap average gives the variance used by the analytical audit. If $m_2<1$, Cauchy--Schwarz gives $f^2\le m_2$, so the product second moment averaged over overlaps is at most $m_2^k$. The estimated strict threshold is a diagnostic and has its own sampling uncertainty.
+\end{proof}
+
+\subsection{Policy gradient, sibling noise, and importance weights}
+\begin{proof}[Proof of Theorem~\ref{thm:pg}]
+Condition on the prompt, training history, and frozen critic. Assume differentiability, absolutely integrable scores and bounded generation horizon so differentiation of the expected reward gives $\E[R L_{K+1}]$. On-policy normalization gives $\E[g_t\mid\F_{t-1}]=0$. Set scores to zero after natural termination. Consequently the prefix score is a martingale and $\E[L_{K+1}-L_k\mid\F_{c_k}]=0$. Define $m_{K+1}=R$. The observed prefix gradient is
+\[
+H=\sum_{k=1}^{K+1}W_{k-1}(m_k-m_{k-1})L_k.
+\]
+At a first rejection, subsequent weights vanish. A natural end at a checkpoint is processed before applying its reservation, so repeated terminal predictions give zero later increments. Reorder the score sum: the coefficient of an observed token in segment $r$ is the sum of terms from $k=r$ through $K+1$, giving the detached $A_t$. Conditioning on the full path and frozen sibling baseline replaces every $W_{k-1}$ by one. The resulting prefix sum differs from $(R-m_0)L_{K+1}$ by
+\[
+-\sum_{k=1}^K (m_k-m_{k-1})(L_{K+1}-L_k),
+\]
+of mean zero by the score martingale. The baseline has zero expected score product since it is independent of the focal rollout given the prompt and frozen training history. Thus $\E H=\nabla_\theta\E R$. This statement concerns the raw gradient at the sampling policy. The proof uses one on-policy update and detached terms, with no sequence-length normalization, standard-deviation normalization or PPO ratio clipping. Nonlinear optimizer operations, including gradient-norm clipping, can change the expectation of the parameter update. Fitting $m_k$ with the current batch can leak future tokens or censoring uniforms into the coefficients. The lagged critic restores the conditional argument. Its post-step terminal-IPW loss recovers the full-label loss in expectation by $\E_U W_K=1$, using features and predictions held fixed when taking that expectation.
+
+For sibling $l$, let $\delta_l=\widetilde R^{(l)}-R^{(l)}$ and condition on the shared prompt and frozen context. The leave-one-out baseline replaces the mean of the other rewards by the mean of their censoring estimates. Its effect on the group-mean prefix gradient, compared with full sibling labels but the same censored focal computation, is
+\[
+D_G=-\frac{1}{G(G-1)}\sum_{l=1}^G\delta_l\sum_{j\ne l}L^{(j)}_1.
+\]
+Conditionally on full sibling paths, the $\delta_l$ are centered and independent with variances $v_l$. Thus $\E D_G=0$ and
+\[
+\E\|D_G\|^2=
+\frac{G\,\E[v]\,(G-1)\E\|L_1\|^2}{G^2(G-1)^2}.
+\]
+Here each $v_l$ is independent of the other scores and the other scores are mutually independent and mean zero. To check the covariance with the full-label-baseline gradient, condition on full paths to remove its baseline terms. For a focal censored gradient from rollout $j\ne l$, independence of the thresholds gives zero covariance with $\delta_l$. For focal rollout $l$, its covariance with $\delta_l$ depends only on its own path, while the sum of other prefix scores has mean zero. This proves the trace-variance increment conditional on the common context. An unconditional statement averages this product of conditional moments over contexts.
+
+For exact Sequence-IS, let $b$ be the sampler with support covering $\pi_\theta$, let $\rho_t=\pi_\theta(a_t\mid\F_{t-1})/b(a_t\mid\F_{t-1})$, and replace $L_k$ by $L_k^{\rm seq}=\rho_{1:c_k}L_k$. This is a martingale under $b$, because for every prefix $\E_b[\rho_t\mid\F_{t-1}]=1$ and $\E_b[\rho_t g_t\mid\F_{t-1}]=0$. With Token-IS the prefix is $L_k^{\rm tok}=\sum_{t\le c_k}\rho_tg_t$, also a martingale under $b$. The same conditional censoring and prefix-score argument now yields $\E_b[R L_{K+1}^{\rm seq}]$ and $\E_b[R L_{K+1}^{\rm tok}]$ for the two fixed routes. The sequence product changes trajectory measure exactly, giving $\E_\pi[R L_{K+1}]$. Single-token weights can leave the prefix distribution mismatched. For example, take independent binary actions under both policies, target action probability $1/2$ and sampler probability $1/4$. Let $R=a_1a_2$ and let only the second action's logit depend on the optimized parameter. The target second-score expectation is $(1/2)(1/4)=1/8$. Token-IS corrects only the second action, giving $(1/4)(1/4)=1/16$. Thus it removes censoring bias relative to its own uncensored comparison while preserving this off-policy discrepancy. The ESS route is computed as $(\sum_l w_l)^2/(n\sum_l w_l^2)$ on available complete paths, with $w_l=\rho_{1:T_l}$. A data-dependent switch using same-batch rewards or censor-dependent availability can change the expectation even when fixed-route identities hold. At exact on-policy ratios the scores coincide regardless of route.
+
+For the first-order allocation objective write $B_j^{\rm PG}=\sum_{k=j+1}^{K+1}(m_k-m_{k-1})L_k$. The conditional censoring variance trace is $\sum_{j=1}^K(Q_j^{-1}-Q_{j-1}^{-1})\|B_j^{\rm PG}\|^2$, by the same orthogonal-weight argument. Its telescoped gain is $\Delta_j^{\rm PG}=\|B_j^{\rm PG}\|^2-\|B_{j+1}^{\rm PG}\|^2$, with $B_{K+1}^{\rm PG}=0$. This contains a squared term and a cross term of unrestricted sign. For an explicit policy at parameter zero, draw independent fair signs $X,Z$. Parameterize their successive policies by weights proportional to $\exp(\theta X)$ and $\exp(-\theta XZ)$ conditional on $X$, respectively. The first score is $X$, and the last increment is $-XZ$. Place two checkpoints before the final token, with any intervening tokens parameter-independent, so $L_2=X$ and $L_3=X(1-Z)$. Take $R=(1+Z)/2$, $m_1=1/4$, $m_2=1/2$. Then $B_2^{\rm PG}=X(Z-1)/2$ and $B_1^{\rm PG}=B_2^{\rm PG}+X/4$. The expected gain is $1/16-1/4=-3/16$, while the Brier gain from $m_1$ to $m_2$ is positive. The zeroth-order variance objective avoids this loss of convexity.
+\end{proof}
+
+\subsection{Continuous-batching deviation}
+\begin{proof}[Proof of Proposition~\ref{prop:parity}]
+Match by $(\text{prompt ID},\text{rollout index})$ at a fixed concurrency, taking live and reference survivors. For each paired completion deterministic verification with the same gold label yields
+\[
+|Y_i^{\rm live}-Y_i^{\rm ref}|
+ \le\ind\{\text{live and reference token sequences differ}\}.
+\]
+Summation and the triangle inequality prove the bound. When the runner compares exact completion text instead of available token IDs, the same argument applies to that text comparison and its verifier. If a larger universe has $M$ matched and $J$ unresolved pairs, the worst-case paired accuracy bound is $(M\varepsilon_{\rm fp}+J)/(M+J)$ if every unresolved pair could disagree. For the terminal IPW contribution with identical prefix terms, reservation paths and survival indicators in the two executions, the absolute change divided by the number $N$ of launched requests is at most $M\varepsilon_{\rm fp}/(N\qmin)$. If live drift changes earlier beliefs or censoring decisions, those terms require a separate audit. The code measures the first inequality only on matched survivors and records the unmatched count. Batch invariance and zero measured drift certify parity on that tested set.
+\end{proof}

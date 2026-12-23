@@ -1,0 +1,80 @@
+\section{Theory}
+\label{sec:theory}
+Fix checkpoints $c_1<\cdots<c_K$ and a full-horizon binary verifier $Y_i$. Let $\F_{i,k}$ be the prefix information through $c_k$, using the terminal prefix after natural completion. Beliefs $m_{i,k}\in[0,1]$ and reservations $Q_{i,k}$ are prefix-measurable. Put $Q_{i,0}=1$, $m_{i,K+1}=Y_i$, and draw a single $U_i\sim\operatorname{Unif}[0,1]$ per rollout independently of its potential full path. Let $S_{i,k}=\ind\{U_i\le Q_{i,k}\}$ and $W_{i,k}=S_{i,k}/Q_{i,k}$. Reservations satisfy $1\ge Q_{i,1}\ge\cdots\ge Q_{i,K}\ge\qmin>0$. On natural completion, the belief equals the verifier and the reservation stays at its previous value. Define
+\begin{equation}
+\widetilde Y_i=m_{i,1}+
+     \sum_{k=1}^K W_{i,k}(m_{i,k+1}-m_{i,k}).
+\label{eq:aipcw}
+\end{equation}
+Write $\mathcal H_i$ for the fixed full path including its frozen predictions and reservations, $\bar Y_N=N^{-1}\sum_iY_i$, and $\mu$ for the population mean. Appendix~\ref{app:proofs} gives the proofs.
+
+\begin{theorem}[Belief-Volatility Law and allocation]
+\label{thm:allocation}
+Let $e_{i,k}=(Y_i-m_{i,k})^2$, including $e_{i,K+1}=0$. Then
+\begin{align}
+\E_U[\widetilde Y_i\mid\mathcal H_i]&=Y_i,\\
+v_i:=\Var_U(\widetilde Y_i\mid\mathcal H_i)
+&=\sum_{k=1}^K(Q_{i,k}^{-1}-Q_{i,k-1}^{-1})e_{i,k}\notag\\
+&=\sum_{k=1}^K\frac{e_{i,k}-e_{i,k+1}}{Q_{i,k}}-e_{i,1}.
+\label{eq:variance-law}
+\end{align}
+The statewise Brier minimizer over $\gamma_k(s)\in[0,1]$ in $m_{i,k+1}=(1-\gamma_k(s))m_{i,k}+\gamma_k(s)\widetilde\eta_{i,k+1}$ gives conditional gain $\Delta e_k(s)\ge0$ on the law used for fitting. For nonnegative stage gains $\nu_k(s)$, expected suffix-segment costs $d_k(s)$ and exogenous Markov transitions $P_k(s'\mid s)$, the variance--cost objective reduces to the convex Bellman problem
+\begin{align}
+F_k(s,q)&=\nu_k(s)/q+\lambda d_k(s)q\notag\\
+ &\quad+\sum_{s'}P_k(s'\mid s)V_{k+1}(s',q),\\
+V_k(s,x)&=\min_{\qmin\le q\le x}F_k(s,q),
+\quad V_{K+1}=0.\label{eq:bellman}
+\end{align}
+With $q_k^*(s)$ the largest unconstrained minimizer on $[\qmin,1]$, the policy is $Q_{i,k}=\min\{Q_{i,k-1},q_k^*(s_{i,k})\}$. The deterministic state-path solver reduces to weighted antitonic $L_2$-PAVA in $Q^2$, and $K=1$ reduces to ASI.
+\end{theorem}
+
+State sufficiency concerns Bellman optimality for this objective. The censoring identities hold for arbitrary prefix-dependent paths with the stated randomization. The implementation clips noisy active-state gains to a positive floor when constructing the Bellman surrogate. Its general state solver interpolates the continuation value on a reservation grid. State $s_{\rm done}$ is absorbing with $\nu_k=d_k=0$ and $q_k^*=1$.
+
+\begin{theorem}[Exact SmartMix]
+\label{thm:smartmix}
+Put $p_{i,r}=Q_{i,r-1}-Q_{i,r}$ for $r\le K$. Let $d_{i,r}$ be the value of $D_i=\widetilde Y_i-Y_i$ at first rejection at $r$, and $d_{i,K+1}$ its survival value. Here $d_{i,r}$ denotes a censoring error, while $d_k(s)$ in \eqref{eq:bellman} denotes token cost. For
+$|\lambda|<\Lambda_{\rm safe}=-\log(1-\qmin)$ the nonnegative cumulant
+\begin{equation}
+c_i^{\rm exact}(\lambda)=
+-\ind\{S_{i,K}=1\}
+\log\frac{1-\sum_{r=1}^Kp_{i,r}e^{\lambda d_{i,r}}}
+{Q_{i,K}e^{\lambda d_{i,K+1}}}
+\label{eq:cumulant}
+\end{equation}
+has $\E_U[\exp\{\lambda D_i-c_i^{\rm exact}(\lambda)\}\mid\mathcal H_i]=1$. Independent censoring across full paths yields a unit-mean product martingale. Mixing each sign at the six locked fractions of $\Lambda_{\rm safe}$ and inverting at $2/\alpha$ gives a time-uniform two-sided interval for $\bar Y_N$.
+\end{theorem}
+
+Cumulants vanish when the path is fully observed; at $\qmin=1$ censoring error is identically zero. SmartMix uses the fixed equal-weight grid $\{.05,.15,.30,.50,.75,.92\}\Lambda_{\rm safe}$ and exact mixture bisection. Single-$\lambda$ FixedExact is excluded from deployment. Under a common conditional mean for successive prompt averages, the bounded-mean WSR betting confidence sequence \citep{wsr} instead estimates $\mu$.
+
+\begin{theorem}[Small-panel testing obstruction]
+\label{thm:lower}
+Let $0<\qmin<1$, $a=-\log(1-\qmin)$, and consider a constant-reservation design with no informative prefix labels. For hypotheses differing in $h$ binary labels, the least possible sum of testing errors is $e^{-ah}$. An upper endpoint with uniform error $\alpha/2$ must reach $h/N$ on some observations compatible with the all-zero panel whenever $e^{-ah}>\alpha/2$. For intervals anchored at zero on those observations, the induced worst-case full-width lower bound has equal-tailed logarithmic scale $\log(2/\alpha)/(Na)$, with the exact finite-panel integer and endpoint qualifications in Appendix~\ref{app:lower}.
+\end{theorem}
+
+\begin{corollary}[Unbiased pass@$k$]
+\label{cor:pass}
+With independent $U_{i,r}$ across $R$ rollouts within prompt $i$, the normalized elementary-symmetric estimator
+\[
+1-\frac{e_k(1-\widetilde Y_{i,1},\ldots,1-\widetilde Y_{i,R})}{\binom Rk}
+\]
+is conditionally unbiased for the full-trace pass@$k$ statistic and costs $O(Rk)$ per prompt. We report unclipped cross-prompt averages for $k\le R/4$ and audit the per-prompt moment estimate $\widehat m_{2,i}<1$.
+\end{corollary}
+
+\begin{theorem}[Single-pass detached policy gradient]
+\label{thm:pg}
+For an on-policy rollout with reward $R$, token score $g_t=\nabla_\theta\log\pi_\theta(a_t\mid\F_{t-1})$, and prefix score $L_r=\sum_{t\le c_r}g_t$, take $c_0=0$ and terminal $c_{K+1}=T$. Use a frozen prefix critic and a focal-independent $m_0$. For an observed token $c_{r-1}<t\le c_r$ the detached coefficient
+\[
+A_t= W_K(R-m_K)+\sum_{k=r}^K W_{k-1}(m_k-m_{k-1})
+\]
+gives $\E[\sum_{t\le T_{\rm obs}} A_tg_t]=\nabla_\theta\E[R]$ for one on-policy RLOO / Dr. GRPO step \citep{rloo,drgrpo} with $\alpha=1$, the raw sum of token scores, and no ratio clipping or reward standardization. With $G$ conditionally iid siblings, the censored-sibling leave-one-out baseline remains valid and adds the conditional trace variance
+$\E[v]\E[\|L_1\|^2]/[G(G-1)]$ relative to full-label sibling baselines on the same censored focal updates.
+\end{theorem}
+
+Sequence-IS with exact prefix products removes both change-of-policy and censoring bias in its fixed-route score estimator. Token-IS removes censoring bias relative to uncensored Token-IS. Normalized sequence ESS of at least $0.80$ selects Sequence-IS in the implementation. This diagnostic routing is exact on-policy, where the ratios are one. General off-policy route selection requires an independent or predictable decision for branchwise guarantees. First-order policy-gradient tail interactions can make $\Delta_k^{\rm PG}$ negative, so the controller uses the zeroth-order Bellman objective as a surrogate.
+
+\begin{prop}[Online parity deviation]
+\label{prop:parity}
+At any tested concurrency, let $\varepsilon_{\rm fp}$ be the fraction of token mismatches among the nonempty matched surviving live and reference rollouts. With a common deterministic verifier,
+$|\mu_{\rm live,surv}-\mu_{\rm ref,surv}|\le\varepsilon_{\rm fp}$.
+On this workload, Certified Exact additionally requires batch invariance and measured $\varepsilon_{\rm fp}=0$.
+\end{prop}

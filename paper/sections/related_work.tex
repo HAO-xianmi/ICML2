@@ -1,0 +1,33 @@
+\section{Related work}
+Active statistical inference and prediction-powered inference combine inexpensive predictions with observed labels and quantify uncertainty from the resulting estimator. Reasoning early-exit methods instead use prefixes to decide when to emit an answer or predict an outcome. In our protocol checkpoints form a nested observation process with an explicit full-rollout estimand. Table~\ref{tab:related} distinguishes these settings and related training work.
+
+\begin{table*}[t]
+\centering
+\small
+\caption{Comparison by mechanism and the object it targets. The present method targets the full-horizon outcome, with a separate population sampling model when needed.}
+\label{tab:related}
+\begin{tabular}{@{}p{0.27\textwidth}p{0.68\textwidth}@{}}
+\toprule
+Work & Mechanism and relation to our setting \\
+\midrule
+BRIAR \citep{briar} & Uses a martingale belief and its variance budget to allocate reasoning-tree expansions and credit. We use checkpoint beliefs to design randomized observation on a rollout chain. \\
+BELT \citep{belt} & Learns reusable prefix beliefs and adjusts the stopping rule to token price. Our BELT comparator is an operational deterministic stopping control. \\
+ASI \citep{asi} & Allocates gold labels by conditional residual uncertainty. This gives our one-checkpoint square-root allocation. \\
+Anytime-valid PPI \citep{anytimeppi} & Builds asymptotic prediction-powered confidence sequences. SmartMix conditions on realized paths and addresses finite-sample random censoring. \\
+MultiPPI \citep{multipppi} & Allocates among correlated proxies of different costs. Our proxies arrive sequentially and prefix survival is nested. \\
+AM-PPI \citep{amppi} & Routes instances to predictor subsets and actively acquires labels. We impose ordered checkpoints and nested reservations. \\
+EarlyEval \citep{earlyeval} & Halts agent execution when an intermediate outcome predictor is confident. We keep randomized access to the terminal verifier. \\
+ATLAS \citep{atlas} & Selects benchmark items by item-response information. We allocate tokens within selected rollouts. \\
+DEER \citep{deer} & Uses confidence to exit reasoning dynamically. Our hard and belief-based stops test the cost of deterministic early answers. \\
+REFRAIN \citep{refrain} & Uses adaptive stopping for chain-of-thought reasoning. Our sampling rule preserves the terminal target of continued reasoning. \\
+MART-GRPO \citep{martgrpo} & Uses a prefix value martingale for action-level credit in VLA reinforcement learning. Our prefix score construction corrects for randomized censoring. \\
+DPPO \citep{dppo} & Corrects dynamic group pruning by importance-weighted gradient rescaling. We censor suffix generation through nested per-rollout survival. \\
+T-PPO \citep{tppo} & Uses length-restricted rollouts in a proximal optimization protocol. Our operational comparator uses prefix bootstrapping at a fixed cutoff. \\
+APRIL \citep{april} & Uses partial rollouts to address long-tail generation in RL. Our protocol compares observed length and reward across matched arms. \\
+RollPacker \citep{rollpacker} & Packs tail responses into designated training rounds. Our runtime comparison audits changes in tokens under live cancellation. \\
+S-GRPO \citep{sgrpo} & Uses serial-group reward shaping to encourage early exits. Our gradient targets the original terminal reward. \\
+Length invariance \citep{lengthinvariance} & Studies incompatibility of outcome-gradient unbiasedness and length-invariant contribution. We allow the raw sum of token scores to depend on length. \\
+DLC \citep{dlc} & Separates numerical error and policy lag in training--inference mismatch. We state the estimand for each importance-weighted score and audit numerical drift. \\
+\bottomrule
+\end{tabular}
+\end{table*}

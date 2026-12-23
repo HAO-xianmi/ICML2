@@ -1,0 +1,23 @@
+model: Qwen/Qwen3-1.7B
+algorithm: on_policy_rloo
+policy_updates_per_rollout: 1
+advantage_std_division: false
+sequence_length_division: false
+ppo_clipping: false
+l_max: 8192
+group_size: 8
+prompts_per_batch: 64
+checkpoints: [2048, 3072, 4096, 6144]
+q_min: 0.20
+warmup_steps: 25
+max_grad_norm: 10.0
+ess_threshold: 0.80
+# Six comparator baselines and the proposed method form the seven evaluation arms.
+baselines:
+  - full_8k_same_lagged_mk
+  - full_8k_plain_rloo
+  - hard_2k
+  - t_ppo_bootstrap
+  - dppo
+  - april
+  - ours_censored_sibling_rloo

@@ -1,0 +1,14 @@
+models:
+  - Qwen/Qwen3-1.7B
+  - Qwen/Qwen3-4B
+  - deepseek-ai/DeepSeek-R1-Distill-Qwen-1.5B
+  - deepseek-ai/DeepSeek-R1-Distill-Qwen-7B
+benchmarks:
+  - {name: MATH-500, metric: avg@4}
+  - {name: AIME24+25, metric: avg@64}
+  - {name: OlympiadBench, metric: avg@2}
+  - {name: GPQA-Diamond, metric: avg@8}
+  - {name: GSM8K/LiveCodeBench}
+checkpoints: [1024, 2048, 3072, 4096, 6144, 8192, 12288]
+q_min: 0.20
+alpha: 0.05

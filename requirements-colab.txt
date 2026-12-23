@@ -1,0 +1,9 @@
+vllm
+transformers
+peft
+accelerate
+datasets
+pyarrow
+pandas
+lightgbm
+pyyaml
